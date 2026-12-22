@@ -1,38 +1,39 @@
 # tomee-hibernate-demo
 
-Demo di un servizio REST CRUD in **Jakarta EE 10** eseguito su **Apache TomEE Plume 10.3.0**, utilizzando **Hibernate ORM 6.6.4.Final** come provider JPA al posto del provider predefinito del server (EclipseLink), con database **H2 in-memory**, transazioni **JTA** e DTO realizzati con **`record` Java 21**.
+Demo REST API in **Jakarta EE 10** eseguita su **Apache TomEE 10.3.0 (Plume)** con **Hibernate ORM 6.6.4.Final** forzato come provider JPA per la persistence unit `appPU`, database **H2 2.3.232** in-memory e logging SQL + binding parametri tramite `java.util.logging` (JUL).
 
 ## Stack Tecnologico
+- **Java:** JDK 21 (`zulu21`)
+- **Application Server:** Apache TomEE 10.3.0 Plume
+- **JPA Provider:** Hibernate ORM `6.6.4.Final` (forzato via `persistence.xml` su `appPU` al posto del default EclipseLink)
+- **Database:** H2 `2.3.232` (DataSource JTA `jdbc/h2MemDS`)
+- **JTA Platform:** `org.apache.openejb.hibernate.OpenEJBJtaPlatform2`
+- **Build:** Maven (`war`)
 
-- **Java:** 21 (Azul Zulu 21)
-- **Server:** Apache TomEE Plume 10.3.0 (Apache Tomcat 10.1.61)
-- **Specifiche:** Jakarta EE 10 (JAX-RS / CXF-RS, JPA, EJB Singleton, CDI / OpenWebBeans, JTA, JSON-B / Johnzon)
-- **JPA Provider:** Hibernate ORM `6.6.4.Final` (configurato su `appPU` tramite `org.hibernate.jpa.HibernatePersistenceProvider`)
-- **Database:** H2 `2.3.232` (in-memory)
+## Struttura Principale
+- `src/main/resources/META-INF/persistence.xml`: configurazione `appPU` con provider `org.hibernate.jpa.HibernatePersistenceProvider`.
+- `SchemaBootstrap`: singleton EJB di avvio che verifica/crea la tabella `PERSONE`.
+- `PersoneBootstrap`: singleton EJB che popola i dati iniziali.
+- `Persona`: entity JPA con `@DynamicUpdate` (aggiorna solo le colonne effettivamente modificate).
+- `PersonaResource`: endpoint JAX-RS CRUD (`/resources/persone`).
+- `GlobalExceptionMapper`: gestione centralizzata delle eccezioni REST (es. `404 Not Found` per `PersonaNotFoundException`, `400 Bad Request` per errori di validazione/JSON).
 
-## Architettura del Progetto
+## Endpoint REST
 
-1. **Bootstrap all'avvio (`@Singleton @Startup`):**
-   - `SchemaBootstrap`: verifica/inizializza la tabella `PERSONE` su `appPU`.
-   - `PersoneBootstrap`: utilizza `@DependsOn` su `SchemaBootstrap` per assicurarsi che lo schema esista prima di eseguire il seeding di 3 record iniziali (`Mario Rossi`, `Giulia Bianchi`, `Luca Verdi`).
-2. **Persistenza e Transazioni:**
-   - La persistence unit `appPU` è gestita via **JTA** con `OpenEJBJtaPlatform2`.
-   - Le operazioni di scrittura (`POST` e `PUT`) su `PersonaResource` sono annotate con `@Transactional` per delegare apertura e commit della transazione al container.
-   - Gli aggiornamenti sfruttano il *dirty checking* di JPA/Hibernate (con supporto opzionale a `@DynamicUpdate`).
-3. **API REST & DTO:**
-   - `JakartaRestConfiguration` espone l'applicazione sotto il path `/resources`.
-   - `PersonaResource` utilizza **DTO Java 21 `record`** (`PersonaRequest` e `PersonaResponse`) per disaccoppiare il contratto JSON dall'entità JPA `Persona`.
-   - La serializzazione/deserializzazione JSON è gestita da **JSON-B** (`TomEEJsonbProvider` / Johnzon).
+Base URL locale:
+`http://localhost:8080/tomee-hibernate-demo/resources/persone`
 
-## Prerequisiti e Configurazione Server
+| Metodo | Percorso | Descrizione | Codici HTTP tipici |
+|---|---|---|---|
+| `GET` | `/resources/persone` | Restituisce l'elenco ordinato per `id` | `200 OK` |
+| `GET` | `/resources/persone/{id}` | Restituisce la singola `Persona` | `200 OK`, `404 Not Found` |
+| `POST` | `/resources/persone` | Crea una nuova `Persona` (con Bean Validation) | `201 Created`, `400 Bad Request` |
+| `PUT` | `/resources/persone/{id}` | Aggiorna una `Persona` esistente (`@DynamicUpdate`) | `200 OK`, `400 Bad Request`, `404 Not Found` |
+| `DELETE` | `/resources/persone/{id}` | Elimina una `Persona` per `id` | `204 No Content`, `404 Not Found` |
 
-- **JDK 21** installato e configurato.
-- **Apache TomEE Plume 10.3.0** (su `CATALINA_BASE` / `tomee.xml` configurato con il `DataSource` `jdbc/h2MemDS` per H2).
-- **Apache Maven** per la build del progetto.
+## Esempi di Test (`curl` su Windows `cmd.exe`)
 
-## Build e Deploy
-
-Compila il progetto con Maven:
-
-```bash
-mvn clean package
+### Lettura (`GET`)
+```cmd
+curl -i http://localhost:8080/tomee-hibernate-demo/resources/persone
+curl -i http://localhost:8080/tomee-hibernate-demo/resources/persone/1
