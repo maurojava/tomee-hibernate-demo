@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<!--<?xml version="1.0" encoding="UTF-8"?>
 <persistence version="3.1"
              xmlns="https://jakarta.ee/xml/ns/persistence"
              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -9,11 +9,42 @@
     <jta-data-source>jdbc/h2MemDS</jta-data-source>
 
     <properties>
+-->
      
       <!-- Solo per test in-memory: crea le tabelle al deploy e le elimina all'undeploy -->
+      <!--
       <property name="hibernate.hbm2ddl.auto" value="create-drop"/>
       <property name="hibernate.show_sql" value="true"/>
       <property name="hibernate.format_sql" value="true"/>
     </properties>
   </persistence-unit>
+</persistence>
+-->
+
+
+<?xml version="1.0" encoding="UTF-8"?>
+<persistence version="3.1"
+             xmlns="https://jakarta.ee/xml/ns/persistence"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xsi:schemaLocation="https://jakarta.ee/xml/ns/persistence https://jakarta.ee/xml/ns/persistence/persistence_3_1.xsd">
+
+
+    <persistence-unit name="appPU" transaction-type="JTA">
+        <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
+        <jta-data-source>jdbc/h2MemDS</jta-data-source>
+
+        <class>it.maurohobbyjava.tomee.hibernate.demo.entity.Persona</class>
+        <exclude-unlisted-classes>false</exclude-unlisted-classes>
+
+        <properties>
+            <!-- Integrazione JTA con TomEE / OpenEJB (evita il warning HHH000193) -->
+            <property name="hibernate.transaction.jta.platform"
+                      value="org.apache.openejb.hibernate.OpenEJBJtaPlatform2"/>
+
+            <!-- Schema e log SQL per sviluppo con H2 in-memory -->
+            <property name="hibernate.hbm2ddl.auto" value="none"/>
+            <property name="hibernate.show_sql" value="false"/>
+            <property name="hibernate.format_sql" value="true"/>
+        </properties>
+    </persistence-unit>
 </persistence>

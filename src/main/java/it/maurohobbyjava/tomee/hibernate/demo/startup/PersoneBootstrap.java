@@ -7,7 +7,6 @@ import jakarta.ejb.Singleton;
 import jakarta.ejb.Startup;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
-import java.util.List;
 import java.util.logging.Logger;
 
 @Singleton
@@ -24,13 +23,10 @@ public class PersoneBootstrap {
     public void seed() {
         Long count = em.createQuery("SELECT COUNT(p) FROM Persona p", Long.class)
                 .getSingleResult();
-
-        if (count == 0L) {
-            List.of(
-                new Persona("Mariolino", "Rossi"),
-                new Persona("Giulia", "Bianchi"),
-                new Persona("Luca", "Verdi")
-            ).forEach(em::persist);
+        if (count == 0) {
+            em.persist(new Persona("Mario", "Rossi"));
+            em.persist(new Persona("Giulia", "Bianchi"));
+            em.persist(new Persona("Luca", "Verdi"));
             LOG.info("Inserite 3 righe iniziali in PERSONE.");
         }
     }

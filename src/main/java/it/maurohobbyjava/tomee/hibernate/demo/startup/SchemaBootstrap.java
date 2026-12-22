@@ -1,7 +1,6 @@
 package it.maurohobbyjava.tomee.hibernate.demo.startup;
 
 import jakarta.annotation.PostConstruct;
-import jakarta.ejb.DependsOn;
 import jakarta.ejb.Singleton;
 import jakarta.ejb.Startup;
 import jakarta.persistence.EntityManager;
