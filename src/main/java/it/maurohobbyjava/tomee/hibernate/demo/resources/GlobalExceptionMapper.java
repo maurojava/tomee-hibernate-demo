@@ -3,6 +3,7 @@ package it.maurohobbyjava.tomee.hibernate.demo.resources;
 import it.maurohobbyjava.tomee.hibernate.demo.exception.DatiPersonaNonValidiException;
 import it.maurohobbyjava.tomee.hibernate.demo.exception.PersonaNotFoundException;
 import jakarta.json.bind.JsonbException;
+import jakarta.json.stream.JsonParsingException;
 import jakarta.persistence.PersistenceException;
 import jakarta.transaction.RollbackException;
 import jakarta.validation.ConstraintViolation;
@@ -14,6 +15,7 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.ExceptionMapper;
 import jakarta.ws.rs.ext.Provider;
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -56,9 +58,28 @@ public class GlobalExceptionMapper implements ExceptionMapper<Throwable> {
                     ApiErrorResponse.of(400, "Bad Request", invalid.getMessage()));
         }
 
-        if (findCause(ex, JsonbException.class) != null || findCause(ex, ProcessingException.class) != null) {
+        JsonParsingException jpe = findCause(ex, JsonParsingException.class);
+        JsonbException jbe = findCause(ex, JsonbException.class);
+        if (jpe != null || jbe != null) {
+            Throwable src = jpe != null ? jpe : jbe;
+            String detail = (src.getMessage() != null && !src.getMessage().isBlank())
+                    ? src.getMessage()
+                    : "JSON troncato o non valido";
+            ApiErrorResponse body = new ApiErrorResponse(
+                    400,
+                    "Malformed JSON",
+                    "Payload JSON non valido o troncato",
+                    Instant.now(),
+                    List.of(new ApiErrorResponse.FieldViolation("payload", detail))
+            );
+            return json(Response.Status.BAD_REQUEST, body);
+        }
+
+        ProcessingException pe = findCause(ex, ProcessingException.class);
+        if (pe != null) {
+            LOG.log(Level.WARNING, "Errore di elaborazione richiesta JAX-RS", pe);
             return json(Response.Status.BAD_REQUEST,
-                    ApiErrorResponse.of(400, "Malformed JSON", "Payload JSON non valido o malformato"));
+                    ApiErrorResponse.of(400, "Bad Request", "Richiesta non elaborabile o corpo non valido"));
         }
 
         if (findCause(ex, RollbackException.class) != null || findCause(ex, PersistenceException.class) != null) {
