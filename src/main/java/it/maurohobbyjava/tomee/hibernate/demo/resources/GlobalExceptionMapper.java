@@ -1,4 +1,4 @@
-package it.maurohobbyjava.tomee.hibernate.demo.resources;
+ package it.maurohobbyjava.tomee.hibernate.demo.resources;
 
 import it.maurohobbyjava.tomee.hibernate.demo.exception.DatiPersonaNonValidiException;
 import it.maurohobbyjava.tomee.hibernate.demo.exception.PersonaNotFoundException;
@@ -62,9 +62,9 @@ public class GlobalExceptionMapper implements ExceptionMapper<Throwable> {
         JsonbException jbe = findCause(ex, JsonbException.class);
         if (jpe != null || jbe != null) {
             Throwable src = jpe != null ? jpe : jbe;
-            String detail = (src.getMessage() != null && !src.getMessage().isBlank())
-                    ? src.getMessage()
-                    : "JSON troncato o non valido";
+            LOG.log(Level.FINE, "Payload JSON non valido o troncato", src);
+
+            String detail = sanitizeJsonDetail(src);
             ApiErrorResponse body = new ApiErrorResponse(
                     400,
                     "Malformed JSON",
@@ -95,15 +95,30 @@ public class GlobalExceptionMapper implements ExceptionMapper<Throwable> {
             String reason = original != null && original.getStatusInfo() != null
                     ? original.getStatusInfo().getReasonPhrase()
                     : "HTTP Error";
+            String message = (wae.getMessage() != null && !wae.getMessage().isBlank())
+                    ? wae.getMessage()
+                    : reason;
             return Response.status(status)
                     .type(MediaType.APPLICATION_JSON)
-                    .entity(ApiErrorResponse.of(status, reason, wae.getMessage()))
+                    .entity(ApiErrorResponse.of(status, reason, message))
                     .build();
         }
 
         LOG.log(Level.SEVERE, "Errore non gestito", ex);
         return json(Response.Status.INTERNAL_SERVER_ERROR,
                 ApiErrorResponse.of(500, "Internal Server Error", "Errore interno del server"));
+    }
+
+    private String sanitizeJsonDetail(Throwable src) {
+        boolean verbose = Boolean.getBoolean("app.error.verbose");
+        String raw = src.getMessage();
+        if (verbose && raw != null && !raw.isBlank()) {
+            return raw.length() > 200 ? raw.substring(0, 200) + "..." : raw;
+        }
+        if (raw != null && raw.contains("End of file hit too early")) {
+            return "JSON troncato prima della chiusura";
+        }
+        return "Sintassi JSON non valida o struttura non attesa";
     }
 
     private Response json(Response.Status status, ApiErrorResponse body) {
