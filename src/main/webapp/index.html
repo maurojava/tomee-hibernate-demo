@@ -1,10 +1,293 @@
 <!DOCTYPE html>
-<html>
-    <head>
-        <title>Start Page</title>
-        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-    </head>
-    <body>
-        <h1>Hello World!</h1>
-    </body>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gestione Persone - TomEE & Hibernate</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+  <style>
+    .actions {
+      display: flex;
+      gap: 0.5rem;
+      justify-content: flex-end;
+    }
+    .actions button {
+      margin-bottom: 0;
+      padding: 0.35rem 0.75rem;
+      font-size: 0.875rem;
+      width: auto;
+    }
+    #feedback {
+      margin-bottom: 1rem;
+      padding: 0.75rem 1rem;
+      border-radius: var(--pico-border-radius);
+      display: none;
+    }
+    #feedback.error {
+      display: block;
+      background-color: #fee2e2;
+      color: #991b1b;
+      border: 1px solid #f87171;
+    }
+    #feedback.success {
+      display: block;
+      background-color: #dcfce7;
+      color: #166534;
+      border: 1px solid #4ade80;
+    }
+    dialog footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.5rem;
+    }
+    dialog footer button {
+      width: auto;
+      margin-bottom: 0;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+      <div>
+        <h1 style="margin-bottom: 0;">Anagrafica Persone</h1>
+        <small>API: <code>/tomee-hibernate-demo/resources/persone</code></small>
+      </div>
+      <button id="btn-nuova" type="button">+ Nuova Persona</button>
+    </header>
+
+    <div id="feedback" role="alert"></div>
+
+    <figure>
+      <table role="grid">
+        <thead>
+          <tr>
+            <th scope="col" style="width: 80px;">ID</th>
+            <th scope="col">Nome</th>
+            <th scope="col">Cognome</th>
+            <th scope="col" style="text-align: right; width: 220px;">Azioni</th>
+          </tr>
+        </thead>
+        <tbody id="tabella-persone">
+          <tr>
+            <td colspan="4" aria-busy="true">Caricamento in corso...</td>
+          </tr>
+        </tbody>
+      </table>
+    </figure>
+  </main>
+
+  <!-- Modale per Creazione / Modifica -->
+  <dialog id="modale-persona">
+    <article style="min-width: 340px;">
+      <header>
+        <button aria-label="Chiudi" rel="prev" id="btn-chiudi-modale"></button>
+        <h3 id="titolo-modale" style="margin-bottom: 0;">Nuova Persona</h3>
+      </header>
+      <form id="form-persona">
+        <input type="hidden" id="persona-id">
+
+        <label for="persona-nome">
+          Nome
+          <input type="text" id="persona-nome" name="nome" placeholder="Es. Luca" required>
+        </label>
+
+        <label for="persona-cognome">
+          Cognome
+          <input type="text" id="persona-cognome" name="cognome" placeholder="Es. Neri" required>
+        </label>
+
+        <footer>
+          <button type="button" class="secondary" id="btn-annulla">Annulla</button>
+          <button type="submit" id="btn-salva">Salva</button>
+        </footer>
+      </form>
+    </article>
+  </dialog>
+
+  <script>
+    const API_BASE = "http://localhost:8080/tomee-hibernate-demo/resources/persone";
+
+    const tbody = document.getElementById("tabella-persone");
+    const feedback = document.getElementById("feedback");
+    const modale = document.getElementById("modale-persona");
+    const titoloModale = document.getElementById("titolo-modale");
+    const form = document.getElementById("form-persona");
+    const inputId = document.getElementById("persona-id");
+    const inputNome = document.getElementById("persona-nome");
+    const inputCognome = document.getElementById("persona-cognome");
+
+    function mostraFeedback(messaggio, tipo = "success") {
+      feedback.textContent = messaggio;
+      feedback.className = tipo;
+      if (tipo === "success") {
+        setTimeout(() => {
+          feedback.className = "";
+          feedback.textContent = "";
+        }, 4000);
+      }
+    }
+
+    function formattaErroreApi(errJson, fallbackStatus) {
+      if (errJson && typeof errJson === "object") {
+        if (Array.isArray(errJson.violations) && errJson.violations.length > 0) {
+          return `${errJson.message}: ${errJson.violations.join(" | ")}`;
+        }
+        return errJson.message || `Errore HTTP ${errJson.status || fallbackStatus}`;
+      }
+      return `Errore HTTP ${fallbackStatus}`;
+    }
+
+    async function caricaPersone() {
+      try {
+        const res = await fetch(API_BASE, {
+          headers: { "Accept": "application/json" }
+        });
+
+        if (!res.ok) {
+          const err = await res.json().catch(() => null);
+          throw new Error(formattaErroreApi(err, res.status));
+        }
+
+        const persone = await res.json();
+        renderTabella(persone);
+      } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="4">Impossibile caricare i dati: ${e.message}</td></tr>`;
+        mostraFeedback(e.message, "error");
+      }
+    }
+
+    function renderTabella(persone) {
+      if (!Array.isArray(persone) || persone.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;">Nessuna persona presente nel database.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = "";
+      for (const p of persone) {
+        const tr = document.createElement("tr");
+
+        const tdId = document.createElement("td");
+        tdId.textContent = p.id;
+
+        const tdNome = document.createElement("td");
+        tdNome.textContent = p.nome;
+
+        const tdCognome = document.createElement("td");
+        tdCognome.textContent = p.cognome;
+
+        const tdAzioni = document.createElement("td");
+        tdAzioni.className = "actions";
+
+        const btnModifica = document.createElement("button");
+        btnModifica.type = "button";
+        btnModifica.className = "secondary outline";
+        btnModifica.textContent = "Modifica";
+        btnModifica.addEventListener("click", () => apriModaleModifica(p));
+
+        const btnElimina = document.createElement("button");
+        btnElimina.type = "button";
+        btnElimina.className = "contrast outline";
+        btnElimina.textContent = "Elimina";
+        btnElimina.addEventListener("click", () => eliminaPersona(p));
+
+        tdAzioni.append(btnModifica, btnElimina);
+        tr.append(tdId, tdNome, tdCognome, tdAzioni);
+        tbody.appendChild(tr);
+      }
+    }
+
+    function apriModaleNuova() {
+      titoloModale.textContent = "Nuova Persona";
+      inputId.value = "";
+      inputNome.value = "";
+      inputCognome.value = "";
+      modale.showModal();
+      inputNome.focus();
+    }
+
+    function apriModaleModifica(persona) {
+      titoloModale.textContent = `Modifica Persona #${persona.id}`;
+      inputId.value = persona.id;
+      inputNome.value = persona.nome;
+      inputCognome.value = persona.cognome;
+      modale.showModal();
+      inputNome.focus();
+    }
+
+    function chiudiModale() {
+      modale.close();
+    }
+
+    async function salvaPersona(event) {
+      event.preventDefault();
+
+      const id = inputId.value.trim();
+      const payload = {
+        nome: inputNome.value.trim(),
+        cognome: inputCognome.value.trim()
+      };
+
+      const isModifica = id !== "";
+      const url = isModifica ? `${API_BASE}/${encodeURIComponent(id)}` : API_BASE;
+      const method = isModifica ? "PUT" : "POST";
+
+      try {
+        const res = await fetch(url, {
+          method,
+          headers: {
+            "Content-Type": "application/json",
+            "Accept": "application/json"
+          },
+          body: JSON.stringify(payload)
+        });
+
+        if (!res.ok) {
+          const err = await res.json().catch(() => null);
+          throw new Error(formattaErroreApi(err, res.status));
+        }
+
+        chiudiModale();
+        mostraFeedback(
+          isModifica
+            ? `Persona #${id} aggiornata con successo.`
+            : "Nuova persona creata con successo."
+        );
+        await caricaPersone();
+      } catch (e) {
+        mostraFeedback(e.message, "error");
+        chiudiModale();
+      }
+    }
+
+    async function eliminaPersona(persona) {
+      const conferma = confirm(`Vuoi davvero eliminare ${persona.nome} ${persona.cognome} (ID ${persona.id})?`);
+      if (!conferma) return;
+
+      try {
+        const res = await fetch(`${API_BASE}/${encodeURIComponent(persona.id)}`, {
+          method: "DELETE",
+          headers: { "Accept": "application/json" }
+        });
+
+        if (!res.ok) {
+          const err = await res.json().catch(() => null);
+          throw new Error(formattaErroreApi(err, res.status));
+        }
+
+        mostraFeedback(`Persona #${persona.id} eliminata.`);
+        await caricaPersone();
+      } catch (e) {
+        mostraFeedback(e.message, "error");
+      }
+    }
+
+    document.getElementById("btn-nuova").addEventListener("click", apriModaleNuova);
+    document.getElementById("btn-chiudi-modale").addEventListener("click", chiudiModale);
+    document.getElementById("btn-annulla").addEventListener("click", chiudiModale);
+    form.addEventListener("submit", salvaPersona);
+
+    document.addEventListener("DOMContentLoaded", caricaPersone);
+  </script>
+</body>
 </html>
