@@ -1,0 +1,26 @@
+services:
+  tomee-hibernate-demo:
+    #image: tomee:jre21-Temurin-plume
+    image: tomee:10.3.0-jre21-alpine-plume
+    container_name: tomee-hibernate-demo
+    restart: unless-stopped
+    volumes:
+      - ./target/tomee-hibernate-demo.war:/usr/local/tomee/webapps/tomee-hibernate-demo.war:ro
+    environment:
+      JAVA_OPTS: "-Xmx320m -XX:MaxMetaspaceSize=160m"
+      TZ: Europe/Rome
+      APP_ERROR_VERBOSE: "false"
+      #DB_URL: ${DB_URL:-jdbc:mariadb://mariadb:3306/persone_db}
+      #DB_USER: ${DB_USER:-app_user}
+      #DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD obbligatoria}
+    mem_limit: 640m
+    mem_reservation: 200m
+    
+    networks:
+      - proxy-net
+      - db-net
+
+networks:
+  proxy-net:
+    external: true
+  db-net: {}
