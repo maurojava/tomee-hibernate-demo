@@ -6,7 +6,28 @@
   <!--<base href="/tomee-hibernate-demo/">  -->
   <title>Gestione Persone - TomEE & Hibernate</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+  <script>
+    (function () {
+      const STORAGE_KEY = "pico-theme";
+      const saved = localStorage.getItem(STORAGE_KEY);
+      const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      const theme = saved === "dark" || saved === "light"
+        ? saved
+        : (prefersDark ? "dark" : "light");
+      document.documentElement.setAttribute("data-theme", theme);
+    })();
+  </script>
   <style>
+    .header-actions {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .header-actions button {
+      margin-bottom: 0;
+      width: auto;
+    }
     .actions {
       display: flex;
       gap: 0.5rem;
@@ -36,6 +57,16 @@
       color: #166534;
       border: 1px solid #4ade80;
     }
+    html[data-theme="dark"] #feedback.error {
+      background-color: #450a0a;
+      color: #fecaca;
+      border-color: #dc2626;
+    }
+    html[data-theme="dark"] #feedback.success {
+      background-color: #052e16;
+      color: #bbf7d0;
+      border-color: #16a34a;
+    }
     dialog footer {
       display: flex;
       justify-content: flex-end;
@@ -49,12 +80,15 @@
 </head>
 <body>
   <main class="container">
-    <header style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+    <header style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1.5rem;">
       <div>
         <h1 style="margin-bottom: 0;">Anagrafica Persone</h1>
         <small>API: <code>/tomee-hibernate-demo/resources/persone</code></small>
       </div>
-      <button id="btn-nuova" type="button">+ Nuova Persona</button>
+      <div class="header-actions">
+        <button id="btn-tema" type="button" class="secondary outline" aria-pressed="false">Tema scuro</button>
+        <button id="btn-nuova" type="button">+ Nuova Persona</button>
+      </div>
     </header>
 
     <div id="feedback" role="alert"></div>
@@ -108,6 +142,7 @@
 
   <script>
     const API_BASE = "resources/persone";
+    const THEME_STORAGE_KEY = "pico-theme";
 
     const tbody = document.getElementById("tabella-persone");
     const feedback = document.getElementById("feedback");
@@ -117,6 +152,25 @@
     const inputId = document.getElementById("persona-id");
     const inputNome = document.getElementById("persona-nome");
     const inputCognome = document.getElementById("persona-cognome");
+    const btnTema = document.getElementById("btn-tema");
+
+    function aggiornaBottoneTema() {
+      const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+      btnTema.setAttribute("aria-pressed", String(isDark));
+      btnTema.textContent = isDark ? "Tema chiaro" : "Tema scuro";
+    }
+
+    function toggleTema() {
+      const root = document.documentElement;
+      const prossimoTema = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      root.setAttribute("data-theme", prossimoTema);
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, prossimoTema);
+      } catch (_) {
+        // Ignora errori di storage in contesti restrittivi
+      }
+      aggiornaBottoneTema();
+    }
 
     function mostraFeedback(messaggio, tipo = "success") {
       feedback.textContent = messaggio;
@@ -283,12 +337,16 @@
       }
     }
 
+    btnTema.addEventListener("click", toggleTema);
     document.getElementById("btn-nuova").addEventListener("click", apriModaleNuova);
     document.getElementById("btn-chiudi-modale").addEventListener("click", chiudiModale);
     document.getElementById("btn-annulla").addEventListener("click", chiudiModale);
     form.addEventListener("submit", salvaPersona);
 
-    document.addEventListener("DOMContentLoaded", caricaPersone);
+    document.addEventListener("DOMContentLoaded", () => {
+      aggiornaBottoneTema();
+      caricaPersone();
+    });
   </script>
 </body>
 </html>
