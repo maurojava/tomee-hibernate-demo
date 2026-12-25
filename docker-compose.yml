@@ -1,7 +1,7 @@
 services:
   tomee-hibernate-demo:
     #image: tomee:jre21-Temurin-plume
-    image: tomee:10.3.0-jre21-alpine-plume
+    image: tomee:10.3.0-jre21-altomepine-plume
     container_name: tomee-hibernate-demo
     restart: unless-stopped
     ports:
